@@ -1,0 +1,330 @@
+# FarmConnect API Tests
+# Use with REST Client extension in VS Code or similar tools
+
+### Variables
+@baseUrl = http://localhost:5000/api
+@token = YOUR_TOKEN_HERE
+
+### Health Check
+GET http://localhost:5000/health
+
+### ============================================
+### AUTHENTICATION
+### ============================================
+
+### Register Farmer
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "phone": "9999999999",
+  "password": "test123",
+  "role": "farmer",
+  "name": "Test Farmer",
+  "village": "Baramati",
+  "farm_type": "small",
+  "farm_size": 2.5,
+  "aadhaar_number": "123456789012",
+  "latitude": 18.1502,
+  "longitude": 74.5772
+}
+
+### Register Buyer
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "phone": "8888888888",
+  "password": "test123",
+  "role": "buyer",
+  "name": "Test Buyer",
+  "buyer_type": "kirana",
+  "business_name": "Test Kirana Store",
+  "delivery_address": "Shop 1, Market Yard, Pune",
+  "latitude": 18.5204,
+  "longitude": 73.8567
+}
+
+### Register Logistics
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "phone": "7777777777",
+  "password": "test123",
+  "role": "logistics",
+  "org_name": "Test Transport Co",
+  "contact_number": "7777777777",
+  "total_trucks": 3,
+  "service_areas": ["Pune", "Mumbai"]
+}
+
+### Login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "phone": "9999999999",
+  "password": "test123"
+}
+
+### Verify Token
+GET {{baseUrl}}/auth/verify
+Authorization: Bearer {{token}}
+
+### ============================================
+### FARMERS
+### ============================================
+
+### Get Farmer Profile
+GET {{baseUrl}}/farmers/profile
+Authorization: Bearer {{token}}
+
+### Get Farmer Dashboard
+GET {{baseUrl}}/farmers/dashboard
+Authorization: Bearer {{token}}
+
+### Get Farmer Orders
+GET {{baseUrl}}/farmers/orders
+Authorization: Bearer {{token}}
+
+### Update Farmer Profile
+PUT {{baseUrl}}/farmers/profile
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Updated Farmer Name",
+  "village": "New Village"
+}
+
+### ============================================
+### CROPS
+### ============================================
+
+### List New Crop
+POST {{baseUrl}}/crops
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "crop_type": "wheat",
+  "quantity": 500,
+  "expected_sale_date": "2026-03-15",
+  "photo_urls": ["https://example.com/wheat.jpg"]
+}
+
+### Get All Crops
+GET {{baseUrl}}/crops?status=available&limit=20
+Authorization: Bearer {{token}}
+
+### Get Crop by ID
+GET {{baseUrl}}/crops/1
+Authorization: Bearer {{token}}
+
+### Update Crop
+PUT {{baseUrl}}/crops/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "quantity": 450,
+  "status": "available"
+}
+
+### ============================================
+### BUYERS
+### ============================================
+
+### Get Buyer Profile
+GET {{baseUrl}}/buyers/profile
+Authorization: Bearer {{token}}
+
+### Search Crops
+GET {{baseUrl}}/buyers/search-crops?crop_type=wheat&min_quantity=100
+Authorization: Bearer {{token}}
+
+### Get Buyer Orders
+GET {{baseUrl}}/buyers/orders
+Authorization: Bearer {{token}}
+
+### ============================================
+### ORDERS
+### ============================================
+
+### Create Order (Buyer)
+POST {{baseUrl}}/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "crop_id": 1,
+  "quantity": 200,
+  "price_offered": 20.50,
+  "delivery_date": "2026-03-10",
+  "delivery_type": "delivery"
+}
+
+### Accept Order (Farmer)
+PUT {{baseUrl}}/orders/1/accept
+Authorization: Bearer {{token}}
+
+### Confirm Delivery (Buyer)
+PUT {{baseUrl}}/orders/1/confirm-delivery
+Authorization: Bearer {{token}}
+
+### Get Order Details
+GET {{baseUrl}}/orders/1
+Authorization: Bearer {{token}}
+
+### ============================================
+### LOGISTICS
+### ============================================
+
+### Register Truck
+POST {{baseUrl}}/logistics/trucks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "truck_number": "MH12XY9999",
+  "truck_type": "Medium",
+  "capacity": 2000,
+  "cost_per_km": 2.5
+}
+
+### Get All Trucks
+GET {{baseUrl}}/logistics/trucks
+Authorization: Bearer {{token}}
+
+### Update Truck Location
+PUT {{baseUrl}}/logistics/trucks/1/location
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "latitude": 18.5204,
+  "longitude": 73.8567
+}
+
+### Get Nearby Hubs
+GET {{baseUrl}}/logistics/hubs?latitude=18.5204&longitude=73.8567&radius=50
+Authorization: Bearer {{token}}
+
+### ============================================
+### CLUSTERS
+### ============================================
+
+### Calculate Cluster
+POST {{baseUrl}}/clusters/calculate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "order_ids": [1, 2, 3]
+}
+
+### Get Cluster Details
+GET {{baseUrl}}/clusters/1
+Authorization: Bearer {{token}}
+
+### ============================================
+### PAYMENTS
+### ============================================
+
+### Create Payment Order
+POST {{baseUrl}}/payments/create-order
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "order_id": 1,
+  "amount": 10250
+}
+
+### Verify Payment
+POST {{baseUrl}}/payments/verify
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "razorpay_order_id": "order_xxx",
+  "razorpay_payment_id": "pay_xxx",
+  "razorpay_signature": "signature_xxx"
+}
+
+### Release Payment
+POST {{baseUrl}}/payments/release
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "order_id": 1
+}
+
+### Get Payment History
+GET {{baseUrl}}/payments/history
+Authorization: Bearer {{token}}
+
+### ============================================
+### MARKET DATA
+### ============================================
+
+### Get Mandi Price
+GET {{baseUrl}}/market/mandi-price/wheat
+
+### Get Mandi Price with Location
+GET {{baseUrl}}/market/mandi-price/wheat?state=Maharashtra&market=Pune
+
+### Get Price History
+GET {{baseUrl}}/market/price-history/wheat?days=30
+
+### ============================================
+### RATINGS
+### ============================================
+
+### Submit Rating
+POST {{baseUrl}}/ratings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "to_user_id": 2,
+  "order_id": 1,
+  "rating": 5,
+  "review": "Excellent quality produce!",
+  "role_context": "farmer"
+}
+
+### Get User Ratings
+GET {{baseUrl}}/ratings/user/2
+Authorization: Bearer {{token}}
+
+### ============================================
+### NOTIFICATIONS
+### ============================================
+
+### Create Notification
+POST {{baseUrl}}/notifications
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "user_id": 1,
+  "title": "Test Notification",
+  "message": "This is a test notification",
+  "type": "info",
+  "metadata": {"key": "value"}
+}
+
+### Get Notifications
+GET {{baseUrl}}/notifications?limit=20&unread_only=false
+Authorization: Bearer {{token}}
+
+### Mark Notification as Read
+PUT {{baseUrl}}/notifications/1/read
+Authorization: Bearer {{token}}
+
+### Mark All as Read
+PUT {{baseUrl}}/notifications/mark-all-read
+Authorization: Bearer {{token}}

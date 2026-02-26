@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FarmConnect - Direct from Farm to Market</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Landing Page -->
+    <div id="landing-page" class="page active">
+        <nav class="navbar">
+            <div class="logo">
+                <div class="logo-icon">FC</div>
+                <span>FarmConnect</span>
+            </div>
+            <button class="menu-btn" onclick="toggleMenu()">☰</button>
+        </nav>
+
+        <div class="hero">
+            <h1>FarmConnect</h1>
+            <h2 class="tagline">Direct from Farm to Market</h2>
+            <p class="hero-text">Empowering farmers with fair prices, connecting buyers with fresh produce, and optimizing logistics for efficient delivery.</p>
+            
+            <div class="cta-buttons">
+                <button class="btn btn-primary" onclick="showPage('role-selection')">Get Started</button>
+                <button class="btn btn-secondary" onclick="showPage('login-page')">Login</button>
+            </div>
+        </div>
+
+        <div class="lang-selector">
+            <button onclick="changeLanguage('en')" class="lang-btn active">English</button>
+            <button onclick="changeLanguage('hi')" class="lang-btn">हिंदी</button>
+            <button onclick="changeLanguage('mr')" class="lang-btn">मराठी</button>
+        </div>
+    </div>
+
+    <!-- Role Selection Page -->
+    <div id="role-selection" class="page">
+        <nav class="navbar">
+            <div class="logo">
+                <div class="logo-icon">FC</div>
+                <span>FarmConnect</span>
+            </div>
+            <div class="nav-links">
+                <a href="#" onclick="showPage('landing-page')">🏠 Home</a>
+                <a href="#">📊 Dashboard</a>
+                <a href="#">🌐 English</a>
+                <a href="#">👤 [user]</a>
+                <a href="#">🚪 Logout</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <h2 class="page-title">Join as</h2>
+            <p class="page-subtitle">Choose your role and start connecting</p>
+
+            <div class="role-cards">
+                <div class="role-card">
+                    <div class="role-icon farmer-icon">👤</div>
+                    <h3>Farmer</h3>
+                    <p>List your crops, connect with buyers, and get fair prices directly from the market</p>
+                    <button class="btn btn-primary" onclick="showPage('farmer-register')">Register as Farmer</button>
+                </div>
+
+                <div class="role-card">
+                    <div class="role-icon buyer-icon">🛒</div>
+                    <h3>Buyer</h3>
+                    <p>Access fresh produce directly from farmers, transparent pricing, and reliable delivery</p>
+                    <button class="btn btn-primary" onclick="showPage('buyer-register')">Register as Buyer</button>
+                </div>
+
+                <div class="role-card">
+                    <div class="role-icon truck-icon">🚚</div>
+                    <h3>Truck Organization</h3>
+                    <p>Provide logistics services, optimize routes, and earn from efficient deliveries</p>
+                    <button class="btn btn-primary" onclick="showPage('truck-register')">Register as Truck Organization</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Page -->
+    <div id="login-page" class="page">
+        <nav class="navbar">
+            <div class="logo">
+                <div class="logo-icon">FC</div>
+                <span>FarmConnect</span>
+            </div>
+        </nav>
+
+        <div class="container form-container">
+            <h2 class="page-title">Login</h2>
+            <form class="form" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>Mobile Number</label>
+                    <input type="tel" placeholder="Enter mobile number" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" placeholder="Enter password" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Login</button>
+                <p class="form-footer">Don't have an account? <a href="#" onclick="showPage('role-selection')">Register</a></p>
+            </form>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
+
+    <!-- Farmer Registration -->
+    <div id="farmer-register" class="page">
+        <nav class="navbar">
+            <div class="logo">
+                <div class="logo-icon">FC</div>
+                <span>FarmConnect</span>
+            </div>
+            <button onclick="showPage('role-selection')" class="btn-back">← Back</button>
+        </nav>
+
+        <div class="container form-container">
+            <h2 class="page-title">Farmer Registration</h2>
+            <p class="page-subtitle">Join our community of verified farmers</p>
+
+            <form class="form" onsubmit="handleFarmerRegister(event)">
+                <div class="form-group">
+                    <label>👤 Full Name</label>
+                    <input type="text" placeholder="Enter your name" required>
+                    <button type="button" class="voice-btn" onclick="startVoiceInput('name')">🎤</button>
+                </div>
+
+                <div class="form-group">
+                    <label>📱 Mobile Number</label>
+                    <input type="tel" placeholder="10-digit mobile number" pattern="[0-9]{10}" required>
+                </div>
+
+                <div class="form-group">
+                    <label>🏘️ Village</label>
+                    <input type="text" placeholder="Enter village name" required>
+                </div>
+
+                <div class="form-group">
+                    <label>🌾 Farm Type</label>
+                    <select required>
+                        <option value="">Select farm type</option>
+                        <option value="small">Small (< 2 acres)</option>
+                        <option value="medium">Medium (2-5 acres)</option>
+                        <option value="large">Large (> 5 acres)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>📄 Aadhaar Number</label>
+                    <input type="text" placeholder="12-digit Aadhaar" pattern="[0-9]{12}" required>
+                </div>
+
+                <div class="form-group">
+                    <label>📍 Farm Location (GPS)</label>
+                    <button type="button" class="btn btn-secondary" onclick="getLocation()">Get Current Location</button>
+                    <input type="text" id="location" placeholder="Location will appear here" readonly>
+                </div>
+
+                <div class="form-group">
+                    <label>🔒 Password</label>
+                    <input type="password" placeholder="Create password" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full">Register & Verify</button>
+                <p class="form-footer">Already registered? <a href="#" onclick="showPage('login-page')">Login</a></p>
+            </form>
+        </div>
+    </div>
+
+    <!-- Farmer Dashboard -->
+    <div id="farmer-dashboard" class="page">
+        <nav class="navbar">
+            <div class="logo">
+                <div class="logo-icon">FC</div>
+                <span>FarmConnect</span>
+            </div>
+            <div class="nav-links">
+                <span class="verified-badge">✓ Verified Farmer</span>
+                <a href="#">👤 Profile</a>
+                <a href="#" onclick="showPage('landing-page')">🚪 Logout</a>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="dashboard-header">
+                <h2>Welcome, Farmer Name</h2>
+                <button class="btn btn-primary" onclick="showPage('crop-listing')">+ List New Crop</button>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">🌾</div>
+                    <div class="stat-value">5</div>
+                    <div class="stat-label">Active Listings</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">💰</div>
+                    <div class="stat-value">₹45,000</div>
+                    <div class="stat-label">Total Earnings</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">⭐</div>
+                    <div class="stat-value">4.8</div>
+                    <div class="stat-label">Rating</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🚚</div>
+                    <div class="stat-value">12</div>
+                    <div class="stat-label">Deliveries</div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>My Crop Listings</h3>
+                <div class="crop-list">
+                    <div class="crop-card">
+                        <img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><rect fill='%23f0f0f0' width='200' height='200'/><text x='50%' y='50%' text-anchor='middle' dy='.3em' font-size='60'>🌾</text></svg>" alt="Wheat">
+                        <div class="crop-info">
+                            <h4>Wheat</h4>
+                            <p>Quantity: 500 kg</p>
+                            <p>Expected Date: 15 Mar 2026</p>
+                            <div class="price-breakdown">
+                                <span class="price-label">Mandi Price:</span>
+                                <span class="price-value">₹20/kg</span>
+                            </div>
+                            <div class="price-breakdown">
+                                <span class="price-label">Your Net Price:</span>
+                                <span class="price-value highlight">₹18/kg</span>
+                            </div>
+                        </div>
+                        <div class="crop-actions">
+                            <button class="btn-small btn-primary">View Details</button>
+                            <button class="btn-small btn-secondary">Edit</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>🔔 Recent Notifications</h3>
+                <div class="notification-list">
+                    <div class="notification-item">
+                        <span class="notif-icon">🚚</span>
+                        <div class="notif-content">
+                            <p>Truck assigned for wheat pickup</p>
+                            <span class="notif-time">2 hours ago</span>
+                        </div>
+                    </div>
+                    <div class="notification-item">
+                        <span class="notif-icon">💰</span>
+                        <div class="notif-content">
+                            <p>Payment received: ₹9,000</p>
+                            <span class="notif-time">1 day ago</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Crop Listing Page -->
+    <div id="crop-listing" class="page">
+        <nav class="navbar">
+            <div class="logo">
+                <div class="logo-icon">FC</div>
+                <span>FarmConnect</span>
+            </div>
+            <button onclick="showPage('farmer-dashboard')" class="btn-back">← Back to Dashboard</button>
+        </nav>
+
+        <div class="container form-container">
+            <h2 class="page-title">List Your Crop</h2>
+            <p class="page-subtitle">Add crop details to connect with buyers</p>
+
+            <form class="form" onsubmit="handleCropListing(event)">
+                <div class="form-group">
+                    <label>🌾 Crop Type</label>
+                    <div class="crop-selector">
+                        <button type="button" class="crop-option" onclick="selectCrop('wheat')">
+                            <span class="crop-emoji">🌾</span>
+                            <span>Wheat</span>
+                        </button>
+                        <button type="button" class="crop-option" onclick="selectCrop('rice')">
+                            <span class="crop-emoji">🌾</span>
+                            <span>Rice</span>
+                        </button>
+                        <button type="button" class="crop-option" onclick="selectCrop('tomato')">
+                            <span class="crop-emoji">🍅</span>
+                            <span>Tomato</span>
+                        </button>
+                        <button type="button" class="crop-option" onclick="selectCrop('potato')">
+                            <span class="crop-emoji">🥔</span>
+                            <span>Potato</span>
+                        </button>
+                    </div>
+                    <input type="text" id="selected-crop" placeholder="Or type crop name" required>
+                </div>
+
+                <div class="form-group">
+                    <label>⚖️ Quantity (kg)</label>
+                    <input type="number" placeholder="Enter quantity in kg" min="1" required>
+                    <button type="button" class="voice-btn" onclick="startVoiceInput('quantity')">🎤</button>
+                </div>
+
+                <div class="form-group">
+                    <label>📅 Expected Sale Date</label>
+                    <input type="date" required>
+                </div>
+
+                <div class="form-group">
+                    <label>📸 Crop Photos (Optional)</label>
+                    <input type="file" accept="image/*" multiple>
+                    <button type="button" class="btn btn-secondary">📷 Take Photo</button>
+                </div>
+
+                <div class="price-info-box">
+                    <h4>💰 Price Information</h4>
+                    <div class="price-row">
+                        <span>Current Mandi Price:</span>
+                        <span class="price-highlight">₹20/kg</span>
+                    </div>
+                    <div class="price-row">
+                        <span>Transport Cost:</span>
+                        <span>₹1.5/kg</span>
+                    </div>
+                    <div class="price-row">
+                        <span>Platform Fee (3%):</span>
+                        <span>₹0.6/kg</span>
+                    </div>
+                    <div class="price-row total">
+                        <span>Your Net Price:</span>
+                        <span class="price-highlight">₹17.9/kg</span>
+                    </div>
+                    <button type="button" class="btn-voice" onclick="speakPriceBreakdown()">🔊 Listen to Price</button>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full">List Crop</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Buyer Registration -->
+    <div id="buyer-register" class="page">
+        <nav class="navbar">
+            <div class="logo">
+                <div class="logo-icon">FC</div>
+                <span>FarmConnect</span>
+            </div>
+            <button onclick="showPage('role-selection')" class="btn-back">← Back</button>
+        </nav>
+
+        <div class="container form-container">
+            <h2 class="page-title">Buyer Registration</h2>
+            <p class="page-subtitle">Access fresh produce directly from farmers</p>
+
+            <form class="form" onsubmit="handleBuyerRegister(event)">
+                <div class="form-group">
+                    <label>🏢 Business Name</label>
+                    <input type="text" placeholder="Enter business name" required>
+                </div>
+
+                <div class="form-group">
+                    <label>🛒 Buyer Type</label>
+                    <select required>
+                        <option value="">Select buyer type</option>
+                        <option value="kirana">Kirana Shop</option>
+                        <option value="hotel">Hotel/Restaurant</option>
+                        <option value="catering">Catering Service</option>
+                        <option value="institutional">Institutional Buyer</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>📱 Contact Number</label>
+                    <input type="tel" placeholder="10-digit mobile number" pattern="[0-9]{10}" required>
+                </div>
+
+                <div class="form-group">
+                    <label>📍 Delivery Address</label>
+                    <textarea placeholder="Enter complete delivery address" rows="3" required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>🔒 Password</label>
+                    <input type="password" placeholder="Create password" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full">Register as Buyer</button>
+                <p class="form-footer">Already registered? <a href="#" onclick="showPage('login-page')">Login</a></p>
+            </form>
+        </div>
+    </div>
+
+    <!-- Truck Organization Registration -->
+    <div id="truck-register" class="page">
+        <nav class="navbar">
+            <div class="logo">
+                <div class="logo-icon">FC</div>
+                <span>FarmConnect</span>
+            </div>
+            <button onclick="showPage('role-selection')" class="btn-back">← Back</button>
+        </nav>
+
+        <div class="container form-container">
+            <h2 class="page-title">Truck Organization Registration</h2>
+            <p class="page-subtitle">Provide logistics services and optimize deliveries</p>
+
+            <form class="form" onsubmit="handleTruckRegister(event)">
+                <div class="form-group">
+                    <label>🚚 Organization Name</label>
+                    <input type="text" placeholder="Enter organization name" required>
+                </div>
+
+                <div class="form-group">
+                    <label>📱 Contact Number</label>
+                    <input type="tel" placeholder="10-digit mobile number" pattern="[0-9]{10}" required>
+                </div>
+
+                <div class="form-group">
+                    <label>🚛 Number of Trucks</label>
+                    <input type="number" placeholder="Total trucks available" min="1" required>
+                </div>
+
+                <div class="form-group">
+                    <label>📦 Truck Capacity (kg)</label>
+                    <input type="number" placeholder="Average capacity per truck" min="100" required>
+                </div>
+
+                <div class="form-group">
+                    <label>💵 Cost per km</label>
+                    <input type="number" step="0.01" placeholder="Rate in ₹/km" required>
+                </div>
+
+                <div class="form-group">
+                    <label>📍 Service Areas</label>
+                    <textarea placeholder="Enter districts/regions you serve" rows="3" required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>🔒 Password</label>
+                    <input type="password" placeholder="Create password" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full">Register Organization</button>
+                <p class="form-footer">Already registered? <a href="#" onclick="showPage('login-page')">Login</a></p>
+            </form>
+        </div>
+    </div>
