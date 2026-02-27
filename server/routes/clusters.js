@@ -1,125 +1,154 @@
 const express = require('express');
 const router = express.Router();
-const pool = require('../config/database');
-const { authMiddleware } = require('../middleware/auth');
+const Cluster = require('../models/Cluster');
+const ClusterAssignment = require('../models/ClusterAssignment');
+const Order = require('../models/Order');
+const Crop = require('../models/Crop');
+const Truck = require('../models/Truck');
+const Hub = require('../models/Hub');
+const Farmer = require('../models/Farmer');
+const { authMiddleware, roleMiddleware } = require('../middleware/auth');
 
-// Get cluster algorithm - groups nearby farmers
+/**
+ * POST /api/clusters/calculate
+ * Create cluster and assign orders (Admin only)
+ */
 router.post('/calculate', authMiddleware, async (req, res) => {
   try {
-    const { order_ids } = req.body;
+    // Only admin can create clusters
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Only admin can create clusters' });
+    }
 
-    // Get orders with farmer locations
-    const ordersResult = await pool.query(
-      `SELECT o.id as order_id, o.quantity, c.farmer_id, c.crop_type,
-              f.latitude, f.longitude, f.village
-       FROM orders o
-       JOIN crops c ON o.crop_id = c.id
-       JOIN farmers f ON c.farmer_id = f.id
-       WHERE o.id = ANY($1) AND o.status = 'accepted'`,
-      [order_ids]
-    );
-
-    const orders = ordersResult.rows;
+    // Get all accepted orders
+    const orders = await Order.find({ status: 'accepted' })
+      .populate('farmerId', 'name village latitude longitude')
+      .populate('cropId', 'cropType quantity')
+      .populate('buyerId', 'name');
 
     if (orders.length === 0) {
-      return res.status(404).json({ error: 'No accepted orders found' });
+      return res.status(400).json({ error: 'No accepted orders to cluster' });
     }
 
-    // Find nearest hub
-    const avgLat = orders.reduce((sum, o) => sum + parseFloat(o.latitude), 0) / orders.length;
-    const avgLon = orders.reduce((sum, o) => sum + parseFloat(o.longitude), 0) / orders.length;
+    // Group orders by region and delivery date
+    const clusters = groupOrdersByRegionAndDate(orders);
 
-    const hubResult = await pool.query(
-      `SELECT *, 
-       (6371 * acos(cos(radians($1)) * cos(radians(latitude)) * 
-       cos(radians(longitude) - radians($2)) + sin(radians($1)) * 
-       sin(radians(latitude)))) AS distance
-       FROM hubs
-       ORDER BY distance
-       LIMIT 1`,
-      [avgLat, avgLon]
-    );
+    const createdClusters = [];
 
-    if (hubResult.rows.length === 0) {
-      return res.status(404).json({ error: 'No hub found' });
-    }
+    for (const clusterData of clusters) {
+      // Find nearest available truck
+      const truck = await findNearestAvailableTruck(clusterData.orders);
+      
+      if (!truck) {
+        console.warn('No truck available for cluster');
+        continue;
+      }
 
-    const hub = hubResult.rows[0];
+      // Calculate total distance and cost
+      let totalDistance = 0;
+      let pickupSequence = 0;
 
-    // Calculate total weight
-    const totalWeight = orders.reduce((sum, o) => sum + parseFloat(o.quantity), 0);
+      // Get hub (default or first order's region hub)
+      const hub = await Hub.findOne({ region: clusterData.region });
 
-    // Find available truck
-    const truckResult = await pool.query(
-      `SELECT * FROM trucks 
-       WHERE status = 'available' AND capacity >= $1
-       ORDER BY capacity ASC
-       LIMIT 1`,
-      [totalWeight]
-    );
+      if (!hub) {
+        console.warn('No hub found for region:', clusterData.region);
+        continue;
+      }
 
-    if (truckResult.rows.length === 0) {
-      return res.status(404).json({ error: 'No available truck with sufficient capacity' });
-    }
-
-    const truck = truckResult.rows[0];
-
-    // Create cluster
-    const clusterResult = await pool.query(
-      `INSERT INTO clusters (truck_id, hub_id, total_weight, estimated_pickup_time, status)
-       VALUES ($1, $2, $3, NOW() + INTERVAL '2 hours', 'assigned')
-       RETURNING *`,
-      [truck.id, hub.id, totalWeight]
-    );
-
-    const cluster = clusterResult.rows[0];
-
-    // Assign orders to cluster
-    for (let i = 0; i < orders.length; i++) {
-      const order = orders[i];
-      const distance = calculateDistance(
-        order.latitude, order.longitude,
-        hub.latitude, hub.longitude
-      );
-
-      await pool.query(
-        `INSERT INTO cluster_assignments (cluster_id, farmer_id, crop_id, order_id, pickup_sequence, distance_from_hub)
-         VALUES ($1, $2, (SELECT crop_id FROM orders WHERE id = $3), $3, $4, $5)`,
-        [cluster.id, order.farmer_id, order.order_id, i + 1, distance]
-      );
-
-      // Update order with cluster
-      await pool.query(
-        'UPDATE orders SET cluster_truck_id = $1, status = $2 WHERE id = $3',
-        [truck.id, 'in_transit', order.order_id]
-      );
-    }
-
-    // Update truck status
-    await pool.query(
-      'UPDATE trucks SET status = $1 WHERE id = $2',
-      ['assigned', truck.id]
-    );
-
-    // Notify all farmers in cluster
-    const io = req.app.get('io');
-    orders.forEach(order => {
-      io.to(`user-${order.farmer_id}`).emit('cluster-assigned', {
-        clusterId: cluster.id,
-        truckNumber: truck.truck_number,
-        estimatedPickupTime: cluster.estimated_pickup_time,
-        hubLocation: { latitude: hub.latitude, longitude: hub.longitude }
+      // Create cluster
+      const cluster = await Cluster.create({
+        region: clusterData.region,
+        deliveryDate: clusterData.deliveryDate,
+        truckId: truck._id,
+        hubId: hub._id,
+        status: 'created',
+        totalCost: 0,
+        createdAt: new Date()
       });
-    });
+
+      // Create cluster assignments
+      for (const order of clusterData.orders) {
+        const distance = calculateDistance(
+          hub.latitude,
+          hub.longitude,
+          order.farmerId.latitude,
+          order.farmerId.longitude
+        );
+
+        totalDistance += distance;
+
+        const assignment = await ClusterAssignment.create({
+          clusterId: cluster._id,
+          orderId: order._id,
+          farmerId: order.farmerId._id,
+          cropId: order.cropId._id,
+          scheduledPickupDate: clusterData.deliveryDate,
+          pickupSequence: pickupSequence++,
+          estimatedDistance: distance,
+          status: 'assigned'
+        });
+
+        // Update crop status
+        await Crop.findByIdAndUpdate(
+          order.cropId._id,
+          { 
+            status: 'picked',
+            clusterAssignment: assignment._id
+          }
+        );
+
+        // Update order status
+        await Order.findByIdAndUpdate(
+          order._id,
+          { status: 'in_transit' }
+        );
+      }
+
+      // Calculate transport cost (distance × rate per km)
+      const transportCostPerKm = 2; // From env or default
+      const perFarmerTransportCost = (totalDistance * transportCostPerKm) / clusterData.orders.length;
+
+      // Update cluster
+      cluster.totalCost = totalDistance * transportCostPerKm;
+      cluster.totalDistance = totalDistance;
+      cluster.perFarmerCost = perFarmerTransportCost;
+      await cluster.save();
+
+      // Update truck status
+      await Truck.findByIdAndUpdate(
+        truck._id,
+        { status: 'in_transit' }
+      );
+
+      createdClusters.push({
+        clusterId: cluster._id,
+        region: cluster.region,
+        deliveryDate: cluster.deliveryDate,
+        truckNumber: truck.truckNumber,
+        totalDistance: totalDistance.toFixed(2),
+        totalCost: cluster.totalCost.toFixed(2),
+        perFarmerCost: perFarmerTransportCost.toFixed(2),
+        farmersInCluster: clusterData.orders.length
+      });
+
+      // Notify farmers
+      const io = req.app.get('io');
+      for (const order of clusterData.orders) {
+        io.to(`user-${order.farmerId._id}`).emit('cluster-assigned', {
+          clusterId: cluster._id,
+          truckNumber: truck.truckNumber,
+          estimatedPickupTime: clusterData.deliveryDate,
+          regionHub: hub.name,
+          transportCost: perFarmerTransportCost.toFixed(2)
+        });
+      }
+    }
 
     res.json({
-      message: 'Cluster created successfully',
-      cluster: {
-        ...cluster,
-        truck,
-        hub,
-        orders: orders.length
-      }
+      message: 'Clusters created successfully',
+      clusters: createdClusters,
+      totalClusters: createdClusters.length
     });
 
   } catch (error) {
@@ -128,42 +157,36 @@ router.post('/calculate', authMiddleware, async (req, res) => {
   }
 });
 
-// Get cluster details
+/**
+ * GET /api/clusters/:id
+ * Get cluster details with cost breakdown
+ */
 router.get('/:id', authMiddleware, async (req, res) => {
   try {
-    const { id } = req.params;
+    const cluster = await Cluster.findById(req.params.id)
+      .populate('truckId', 'truckNumber truckType capacity')
+      .populate('hubId', 'name latitude longitude');
 
-    const result = await pool.query(
-      `SELECT cl.*, t.truck_number, t.truck_type, t.current_latitude, t.current_longitude,
-              h.name as hub_name, h.latitude as hub_latitude, h.longitude as hub_longitude
-       FROM clusters cl
-       JOIN trucks t ON cl.truck_id = t.id
-       JOIN hubs h ON cl.hub_id = h.id
-       WHERE cl.id = $1`,
-      [id]
-    );
-
-    if (result.rows.length === 0) {
+    if (!cluster) {
       return res.status(404).json({ error: 'Cluster not found' });
     }
 
-    const cluster = result.rows[0];
-
     // Get assignments
-    const assignmentsResult = await pool.query(
-      `SELECT ca.*, f.name as farmer_name, f.village, o.quantity, c.crop_type
-       FROM cluster_assignments ca
-       JOIN farmers f ON ca.farmer_id = f.id
-       JOIN orders o ON ca.order_id = o.id
-       JOIN crops c ON ca.crop_id = c.id
-       WHERE ca.cluster_id = $1
-       ORDER BY ca.pickup_sequence`,
-      [id]
-    );
+    const assignments = await ClusterAssignment.find({ clusterId: cluster._id })
+      .populate('farmerId', 'name village latitude longitude')
+      .populate('orderId', 'quantity status')
+      .populate('cropId', 'cropType quantity')
+      .sort('pickupSequence');
 
     res.json({
       cluster,
-      assignments: assignmentsResult.rows
+      assignments,
+      costBreakdown: {
+        totalCost: cluster.totalCost,
+        totalDistance: cluster.totalDistance,
+        perFarmerCost: cluster.perFarmerCost,
+        farmersInCluster: assignments.length
+      }
     });
 
   } catch (error) {
@@ -172,15 +195,105 @@ router.get('/:id', authMiddleware, async (req, res) => {
   }
 });
 
-// Helper function to calculate distance
+/**
+ * PUT /api/clusters/:id/status
+ * Update cluster delivery status
+ */
+router.put('/:id/status', authMiddleware, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && req.user.role !== 'logistics') {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    const { status } = req.body;
+    const cluster = await Cluster.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true }
+    );
+
+    if (status === 'completed') {
+      // Update all orders and crops in cluster to delivered
+      const assignments = await ClusterAssignment.find({ clusterId: cluster._id });
+
+      for (const assignment of assignments) {
+        await Order.findByIdAndUpdate(
+          assignment.orderId,
+          { status: 'delivered' }
+        );
+
+        await Crop.findByIdAndUpdate(
+          assignment.cropId,
+          { status: 'delivered' }
+        );
+      }
+
+      // Release truck
+      await Truck.findByIdAndUpdate(
+        cluster.truckId,
+        { status: 'available' }
+      );
+    }
+
+    res.json({ message: 'Cluster status updated', cluster });
+
+  } catch (error) {
+    console.error('Update cluster error:', error);
+    res.status(500).json({ error: 'Failed to update cluster' });
+  }
+});
+
+/**
+ * Helper: Group orders by region and delivery date
+ */
+function groupOrdersByRegionAndDate(orders) {
+  const grouped = {};
+
+  orders.forEach(order => {
+    // Get farmer's village as region identifier
+    const region = order.farmerId.village || 'default';
+    const deliveryDate = new Date(order.createdAt).toDateString();
+    const key = `${region}-${deliveryDate}`;
+
+    if (!grouped[key]) {
+      grouped[key] = {
+        region,
+        deliveryDate,
+        orders: []
+      };
+    }
+
+    grouped[key].orders.push(order);
+  });
+
+  return Object.values(grouped);
+}
+
+/**
+ * Helper: Find nearest available truck
+ */
+async function findNearestAvailableTruck(orders) {
+  const trucks = await Truck.find({ status: 'available' });
+
+  if (trucks.length === 0) return null;
+
+  // For now, return first available truck
+  // In production, calculate distance and find nearest
+  return trucks[0];
+}
+
+/**
+ * Helper: Calculate distance using Haversine formula
+ */
 function calculateDistance(lat1, lon1, lat2, lon2) {
   const R = 6371; // Earth's radius in km
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLon = (lon2 - lon1) * Math.PI / 180;
-  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-            Math.sin(dLon/2) * Math.sin(dLon/2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  const a = 
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 }
 

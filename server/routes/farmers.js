@@ -1,24 +1,19 @@
 const express = require('express');
 const router = express.Router();
-const pool = require('../config/database');
+const { Farmer, User, Crop, Order, Payment, Buyer, Cluster, ClusterAssignment, Truck } = require('../models');
 const { authMiddleware, roleMiddleware } = require('../middleware/auth');
 
 // Get farmer profile
 router.get('/profile', authMiddleware, roleMiddleware('farmer'), async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT f.*, u.phone, u.verified as user_verified
-       FROM farmers f
-       JOIN users u ON f.user_id = u.id
-       WHERE f.user_id = $1`,
-      [req.user.userId]
-    );
+    const farmer = await Farmer.findOne({ userId: req.user.userId })
+      .populate('userId', 'phone verified');
 
-    if (result.rows.length === 0) {
+    if (!farmer) {
       return res.status(404).json({ error: 'Farmer profile not found' });
     }
 
-    res.json({ farmer: result.rows[0] });
+    res.json({ farmer });
 
   } catch (error) {
     console.error('Get farmer profile error:', error);
@@ -29,104 +24,103 @@ router.get('/profile', authMiddleware, roleMiddleware('farmer'), async (req, res
 // Get farmer dashboard stats
 router.get('/dashboard', authMiddleware, roleMiddleware('farmer'), async (req, res) => {
   try {
-    const farmerResult = await pool.query(
-      'SELECT id FROM farmers WHERE user_id = $1',
-      [req.user.userId]
-    );
-
-    if (farmerResult.rows.length === 0) {
+    const farmer = await Farmer.findOne({ userId: req.user.userId });
+    if (!farmer) {
       return res.status(404).json({ error: 'Farmer not found' });
     }
 
-    const farmerId = farmerResult.rows[0].id;
-
     // Get active listings
-    const activeListings = await pool.query(
-      'SELECT COUNT(*) as count FROM crops WHERE farmer_id = $1 AND status = $2',
-      [farmerId, 'available']
-    );
+    const activeListings = await Crop.countDocuments({ 
+      farmerId: farmer._id, 
+      status: 'available' 
+    });
 
     // Get total earnings
-    const earnings = await pool.query(
-      `SELECT COALESCE(SUM(p.amount), 0) as total
-       FROM payments p
-       JOIN orders o ON p.order_id = o.id
-       JOIN crops c ON o.crop_id = c.id
-       WHERE c.farmer_id = $1 AND p.status = 'released'`,
-      [farmerId]
-    );
+    const crops = await Crop.find({ farmerId: farmer._id }).select('_id');
+    const cropIds = crops.map(c => c._id);
+    
+    const orders = await Order.find({ cropId: { $in: cropIds } }).select('_id');
+    const orderIds = orders.map(o => o._id);
+    
+    const payments = await Payment.find({ 
+      orderId: { $in: orderIds }, 
+      status: 'released' 
+    });
+    const totalEarnings = payments.reduce((sum, p) => sum + p.totalAmount, 0);
 
     // Get total deliveries
-    const deliveries = await pool.query(
-      `SELECT COUNT(*) as count
-       FROM orders o
-       JOIN crops c ON o.crop_id = c.id
-       WHERE c.farmer_id = $1 AND o.status = 'delivered'`,
-      [farmerId]
-    );
+    const totalDeliveries = await Order.countDocuments({ 
+      cropId: { $in: cropIds }, 
+      status: 'delivered' 
+    });
 
-    // Get rating
-    const rating = await pool.query(
-      'SELECT rating_score, total_ratings FROM farmers WHERE id = $1',
-      [farmerId]
-    );
+    // Get recent crops for display
+    const recentCrops = await Crop.find({ farmerId: farmer._id })
+      .sort({ createdAt: -1 })
+      .limit(5);
 
-    // Get recent crops
-    const recentCrops = await pool.query(
-      `SELECT * FROM crops 
-       WHERE farmer_id = $1 
-       ORDER BY created_at DESC 
-       LIMIT 5`,
-      [farmerId]
-    );
-
+    // Format response to match frontend expectations
     res.json({
-      stats: {
-        activeListings: parseInt(activeListings.rows[0].count),
-        totalEarnings: parseFloat(earnings.rows[0].total),
-        totalDeliveries: parseInt(deliveries.rows[0].count),
-        rating: parseFloat(rating.rows[0].rating_score),
-        totalRatings: parseInt(rating.rows[0].total_ratings)
+      activeListings: activeListings,
+      totalEarnings: totalEarnings || 0,
+      rating: farmer.ratingScore || 0.0,
+      deliveries: totalDeliveries || 0,
+      farmer: {
+        name: farmer.name,
+        email: farmer.email,
+        phone: farmer.phone
       },
-      recentCrops: recentCrops.rows
+      crops: recentCrops.map(crop => ({
+        _id: crop._id,
+        id: crop._id,
+        cropType: crop.cropType,
+        quantity: crop.quantity,
+        estimatedPrice: crop.estimatedPrice,
+        mandiPrice: crop.mandiPrice || 20,
+        expectedSaleDate: crop.expectedSaleDate,
+        status: crop.status,
+        createdAt: crop.createdAt
+      }))
     });
 
   } catch (error) {
     console.error('Get dashboard error:', error);
-    res.status(500).json({ error: 'Failed to fetch dashboard data' });
+    res.status(500).json({ error: 'Failed to fetch dashboard data', details: error.message });
   }
 });
 
 // Get farmer's orders
 router.get('/orders', authMiddleware, roleMiddleware('farmer'), async (req, res) => {
   try {
-    const farmerResult = await pool.query(
-      'SELECT id FROM farmers WHERE user_id = $1',
-      [req.user.userId]
-    );
-
-    if (farmerResult.rows.length === 0) {
+    const farmer = await Farmer.findOne({ userId: req.user.userId });
+    if (!farmer) {
       return res.status(404).json({ error: 'Farmer not found' });
     }
 
-    const farmerId = farmerResult.rows[0].id;
+    const crops = await Crop.find({ farmerId: farmer._id }).select('_id');
+    const cropIds = crops.map(c => c._id);
 
-    const result = await pool.query(
-      `SELECT o.*, c.crop_type, c.quantity as crop_quantity, 
-              b.name as buyer_name, b.buyer_type,
-              cl.estimated_pickup_time, t.truck_number
-       FROM orders o
-       JOIN crops c ON o.crop_id = c.id
-       JOIN buyers b ON o.buyer_id = b.id
-       LEFT JOIN cluster_assignments ca ON o.id = ca.order_id
-       LEFT JOIN clusters cl ON ca.cluster_id = cl.id
-       LEFT JOIN trucks t ON cl.truck_id = t.id
-       WHERE c.farmer_id = $1
-       ORDER BY o.created_at DESC`,
-      [farmerId]
-    );
+    const orders = await Order.find({ cropId: { $in: cropIds } })
+      .populate('cropId', 'cropType quantity')
+      .populate('buyerId', 'name buyerType')
+      .sort({ createdAt: -1 });
 
-    res.json({ orders: result.rows });
+    // Enrich with cluster and truck info
+    const enrichedOrders = await Promise.all(orders.map(async (order) => {
+      const clusterAssignment = await ClusterAssignment.findOne({ orderId: order._id })
+        .populate({
+          path: 'clusterId',
+          populate: { path: 'truckId', select: 'truckNumber' }
+        });
+
+      return {
+        ...order.toObject(),
+        estimatedPickupTime: clusterAssignment?.clusterId?.estimatedPickupTime,
+        truckNumber: clusterAssignment?.clusterId?.truckId?.truckNumber
+      };
+    }));
+
+    res.json({ orders: enrichedOrders });
 
   } catch (error) {
     console.error('Get farmer orders error:', error);
@@ -137,28 +131,36 @@ router.get('/orders', authMiddleware, roleMiddleware('farmer'), async (req, res)
 // Update farmer profile
 router.put('/profile', authMiddleware, roleMiddleware('farmer'), async (req, res) => {
   try {
-    const { name, village, farm_type, farm_size, latitude, longitude } = req.body;
+    const { name, village, farmType, farmSize, latitude, longitude } = req.body;
 
-    const result = await pool.query(
-      `UPDATE farmers 
-       SET name = COALESCE($1, name),
-           village = COALESCE($2, village),
-           farm_type = COALESCE($3, farm_type),
-           farm_size = COALESCE($4, farm_size),
-           latitude = COALESCE($5, latitude),
-           longitude = COALESCE($6, longitude)
-       WHERE user_id = $7
-       RETURNING *`,
-      [name, village, farm_type, farm_size, latitude, longitude, req.user.userId]
+    const updateData = {};
+    if (name) updateData.name = name;
+    if (village) updateData.village = village;
+    if (farmType) updateData.farmType = farmType;
+    if (farmSize) updateData.farmSize = farmSize;
+    if (latitude) updateData.latitude = latitude;
+    if (longitude) updateData.longitude = longitude;
+    
+    if (latitude && longitude) {
+      updateData.location = {
+        type: 'Point',
+        coordinates: [longitude, latitude]
+      };
+    }
+
+    const farmer = await Farmer.findOneAndUpdate(
+      { userId: req.user.userId },
+      updateData,
+      { new: true }
     );
 
-    if (result.rows.length === 0) {
+    if (!farmer) {
       return res.status(404).json({ error: 'Farmer not found' });
     }
 
     res.json({
       message: 'Profile updated successfully',
-      farmer: result.rows[0]
+      farmer
     });
 
   } catch (error) {

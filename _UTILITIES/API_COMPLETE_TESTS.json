@@ -1,0 +1,698 @@
+{
+  "info": {
+    "name": "FarmConnect API Tests",
+    "description": "Complete API endpoints with test data for MongoDB Atlas",
+    "baseUrl": "http://localhost:5000",
+    "note": "Replace {{token}} with actual JWT token from login/register response"
+  },
+  "endpoints": [
+    {
+      "category": "Authentication",
+      "apis": [
+        {
+          "name": "Register Farmer",
+          "method": "POST",
+          "url": "/api/auth/register",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "phone": "9876543210",
+            "password": "farmer123",
+            "role": "farmer",
+            "name": "Ramesh Kumar",
+            "village": "Shirdi",
+            "farmType": "medium",
+            "farmSize": 3.5,
+            "aadhaarNumber": "123456789012",
+            "latitude": 19.7645,
+            "longitude": 74.9876
+          },
+          "expectedResponse": {
+            "message": "Registration successful",
+            "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+            "user": {
+              "id": "65f1234567890abcdef12345",
+              "phone": "9876543210",
+              "role": "farmer"
+            }
+          }
+        },
+        {
+          "name": "Register Buyer",
+          "method": "POST",
+          "url": "/api/auth/register",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "phone": "9876543211",
+            "password": "buyer123",
+            "role": "buyer",
+            "name": "Suresh Patil",
+            "buyerType": "kirana",
+            "businessName": "Patil Kirana Store",
+            "deliveryAddress": "Shop No 5, MG Road, Pune, Maharashtra 411001",
+            "latitude": 18.5204,
+            "longitude": 73.8567
+          },
+          "expectedResponse": {
+            "message": "Registration successful",
+            "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+            "user": {
+              "id": "65f1234567890abcdef12346",
+              "phone": "9876543211",
+              "role": "buyer"
+            }
+          }
+        },
+        {
+          "name": "Register Logistics Organization",
+          "method": "POST",
+          "url": "/api/auth/register",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "phone": "9876543212",
+            "password": "logistics123",
+            "role": "logistics",
+            "orgName": "Maharashtra Transport Services",
+            "contactNumber": "9876543212",
+            "totalTrucks": 15,
+            "serviceAreas": ["Pune", "Mumbai", "Nashik", "Aurangabad"]
+          },
+          "expectedResponse": {
+            "message": "Registration successful",
+            "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+            "user": {
+              "id": "65f1234567890abcdef12347",
+              "phone": "9876543212",
+              "role": "logistics"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "method": "POST",
+          "url": "/api/auth/login",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "phone": "9876543210",
+            "password": "farmer123"
+          },
+          "expectedResponse": {
+            "message": "Login successful",
+            "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+            "user": {
+              "id": "65f1234567890abcdef12345",
+              "phone": "9876543210",
+              "role": "farmer",
+              "verified": false
+            }
+          }
+        },
+        {
+          "name": "Verify Token",
+          "method": "GET",
+          "url": "/api/auth/verify",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          },
+          "expectedResponse": {
+            "valid": true,
+            "user": {
+              "id": "65f1234567890abcdef12345",
+              "phone": "9876543210",
+              "role": "farmer",
+              "verified": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "category": "Farmers",
+      "apis": [
+        {
+          "name": "Get Farmer Profile",
+          "method": "GET",
+          "url": "/api/farmers/profile",
+          "headers": {
+            "Authorization": "Bearer {{farmerToken}}"
+          },
+          "expectedResponse": {
+            "farmer": {
+              "_id": "65f1234567890abcdef12345",
+              "userId": "65f1234567890abcdef12340",
+              "name": "Ramesh Kumar",
+              "village": "Shirdi",
+              "farmType": "medium",
+              "farmSize": 3.5,
+              "latitude": 19.7645,
+              "longitude": 74.9876,
+              "ratingScore": 0,
+              "totalRatings": 0
+            }
+          }
+        },
+        {
+          "name": "Get Farmer Dashboard",
+          "method": "GET",
+          "url": "/api/farmers/dashboard",
+          "headers": {
+            "Authorization": "Bearer {{farmerToken}}"
+          },
+          "expectedResponse": {
+            "stats": {
+              "activeListings": 5,
+              "totalEarnings": 45000,
+              "totalDeliveries": 12,
+              "rating": 4.8,
+              "totalRatings": 10
+            },
+            "recentCrops": []
+          }
+        },
+        {
+          "name": "Get Farmer Orders",
+          "method": "GET",
+          "url": "/api/farmers/orders",
+          "headers": {
+            "Authorization": "Bearer {{farmerToken}}"
+          },
+          "expectedResponse": {
+            "orders": []
+          }
+        },
+        {
+          "name": "Update Farmer Profile",
+          "method": "PUT",
+          "url": "/api/farmers/profile",
+          "headers": {
+            "Authorization": "Bearer {{farmerToken}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "name": "Ramesh Kumar Updated",
+            "village": "Shirdi",
+            "farmType": "large",
+            "farmSize": 5.0,
+            "latitude": 19.7645,
+            "longitude": 74.9876
+          },
+          "expectedResponse": {
+            "message": "Profile updated successfully",
+            "farmer": {}
+          }
+        }
+      ]
+    },
+    {
+      "category": "Crops",
+      "apis": [
+        {
+          "name": "List New Crop",
+          "method": "POST",
+          "url": "/api/crops",
+          "headers": {
+            "Authorization": "Bearer {{farmerToken}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "cropType": "wheat",
+            "quantity": 500,
+            "expectedSaleDate": "2026-03-15",
+            "photoUrls": [
+              "https://example.com/wheat1.jpg",
+              "https://example.com/wheat2.jpg"
+            ]
+          },
+          "expectedResponse": {
+            "message": "Crop listed successfully",
+            "crop": {
+              "_id": "65f1234567890abcdef12350",
+              "farmerId": "65f1234567890abcdef12345",
+              "cropType": "wheat",
+              "quantity": 500,
+              "status": "available",
+              "mandiPrice": 20
+            }
+          }
+        },
+        {
+          "name": "List Rice Crop",
+          "method": "POST",
+          "url": "/api/crops",
+          "headers": {
+            "Authorization": "Bearer {{farmerToken}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "cropType": "rice",
+            "quantity": 750,
+            "expectedSaleDate": "2026-04-01"
+          }
+        },
+        {
+          "name": "List Tomato Crop",
+          "method": "POST",
+          "url": "/api/crops",
+          "headers": {
+            "Authorization": "Bearer {{farmerToken}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "cropType": "tomato",
+            "quantity": 300,
+            "expectedSaleDate": "2026-03-20"
+          }
+        },
+        {
+          "name": "Get All Crops",
+          "method": "GET",
+          "url": "/api/crops?status=available&limit=50&offset=0",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          },
+          "expectedResponse": {
+            "crops": [],
+            "count": 0
+          }
+        },
+        {
+          "name": "Get Crops by Type",
+          "method": "GET",
+          "url": "/api/crops?cropType=wheat&status=available",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          },
+          "expectedResponse": {
+            "crops": [],
+            "count": 0
+          }
+        },
+        {
+          "name": "Get Crop by ID",
+          "method": "GET",
+          "url": "/api/crops/{{cropId}}",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          },
+          "expectedResponse": {
+            "crop": {},
+            "priceBreakdown": {
+              "mandiPrice": "20.00",
+              "transportCost": "1.50",
+              "storageCost": "0.50",
+              "platformFee": "0.60",
+              "netPrice": "17.40",
+              "currency": "INR",
+              "unit": "kg"
+            }
+          }
+        },
+        {
+          "name": "Update Crop",
+          "method": "PUT",
+          "url": "/api/crops/{{cropId}}",
+          "headers": {
+            "Authorization": "Bearer {{farmerToken}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "quantity": 450,
+            "status": "available"
+          },
+          "expectedResponse": {
+            "message": "Crop updated successfully",
+            "crop": {}
+          }
+        }
+      ]
+    },
+    {
+      "category": "Buyers",
+      "apis": [
+        {
+          "name": "Get Buyer Profile",
+          "method": "GET",
+          "url": "/api/buyers/profile",
+          "headers": {
+            "Authorization": "Bearer {{buyerToken}}"
+          }
+        },
+        {
+          "name": "Get Buyer Dashboard",
+          "method": "GET",
+          "url": "/api/buyers/dashboard",
+          "headers": {
+            "Authorization": "Bearer {{buyerToken}}"
+          }
+        },
+        {
+          "name": "Update Buyer Profile",
+          "method": "PUT",
+          "url": "/api/buyers/profile",
+          "headers": {
+            "Authorization": "Bearer {{buyerToken}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "name": "Suresh Patil",
+            "businessName": "Patil Kirana Store - Updated",
+            "deliveryAddress": "Shop No 5, MG Road, Pune, Maharashtra 411001"
+          }
+        }
+      ]
+    },
+    {
+      "category": "Orders",
+      "apis": [
+        {
+          "name": "Create Order",
+          "method": "POST",
+          "url": "/api/orders",
+          "headers": {
+            "Authorization": "Bearer {{buyerToken}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "cropId": "{{cropId}}",
+            "quantity": 100,
+            "priceOffered": 18,
+            "deliveryType": "delivery",
+            "deliveryDate": "2026-03-20"
+          }
+        },
+        {
+          "name": "Get All Orders",
+          "method": "GET",
+          "url": "/api/orders",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          }
+        },
+        {
+          "name": "Get Order by ID",
+          "method": "GET",
+          "url": "/api/orders/{{orderId}}",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          }
+        },
+        {
+          "name": "Update Order Status",
+          "method": "PUT",
+          "url": "/api/orders/{{orderId}}",
+          "headers": {
+            "Authorization": "Bearer {{token}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "status": "accepted"
+          }
+        },
+        {
+          "name": "Cancel Order",
+          "method": "DELETE",
+          "url": "/api/orders/{{orderId}}",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          }
+        }
+      ]
+    },
+    {
+      "category": "Logistics",
+      "apis": [
+        {
+          "name": "Get Logistics Profile",
+          "method": "GET",
+          "url": "/api/logistics/profile",
+          "headers": {
+            "Authorization": "Bearer {{logisticsToken}}"
+          }
+        },
+        {
+          "name": "Add Truck",
+          "method": "POST",
+          "url": "/api/logistics/trucks",
+          "headers": {
+            "Authorization": "Bearer {{logisticsToken}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "truckNumber": "MH12AB1234",
+            "truckType": "refrigerated",
+            "capacity": 5000,
+            "costPerKm": 15,
+            "currentLatitude": 18.5204,
+            "currentLongitude": 73.8567
+          }
+        },
+        {
+          "name": "Get All Trucks",
+          "method": "GET",
+          "url": "/api/logistics/trucks",
+          "headers": {
+            "Authorization": "Bearer {{logisticsToken}}"
+          }
+        },
+        {
+          "name": "Update Truck Location",
+          "method": "PUT",
+          "url": "/api/logistics/trucks/{{truckId}}/location",
+          "headers": {
+            "Authorization": "Bearer {{logisticsToken}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "latitude": 18.5304,
+            "longitude": 73.8667
+          }
+        }
+      ]
+    },
+    {
+      "category": "Clusters",
+      "apis": [
+        {
+          "name": "Create Cluster",
+          "method": "POST",
+          "url": "/api/clusters",
+          "headers": {
+            "Authorization": "Bearer {{token}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "truckId": "{{truckId}}",
+            "hubId": "{{hubId}}",
+            "estimatedPickupTime": "2026-03-15T10:00:00Z"
+          }
+        },
+        {
+          "name": "Get All Clusters",
+          "method": "GET",
+          "url": "/api/clusters",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          }
+        },
+        {
+          "name": "Assign Farmer to Cluster",
+          "method": "POST",
+          "url": "/api/clusters/{{clusterId}}/assign",
+          "headers": {
+            "Authorization": "Bearer {{token}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "farmerId": "{{farmerId}}",
+            "cropId": "{{cropId}}",
+            "orderId": "{{orderId}}"
+          }
+        }
+      ]
+    },
+    {
+      "category": "Payments",
+      "apis": [
+        {
+          "name": "Create Payment",
+          "method": "POST",
+          "url": "/api/payments",
+          "headers": {
+            "Authorization": "Bearer {{buyerToken}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "orderId": "{{orderId}}",
+            "amount": 1800,
+            "paymentMethod": "razorpay",
+            "breakdown": {
+              "cropPrice": 1800,
+              "transportCost": 150,
+              "storageCost": 50,
+              "platformFee": 54
+            }
+          }
+        },
+        {
+          "name": "Get Payment by Order",
+          "method": "GET",
+          "url": "/api/payments/order/{{orderId}}",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          }
+        },
+        {
+          "name": "Release Payment",
+          "method": "PUT",
+          "url": "/api/payments/{{paymentId}}/release",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          }
+        }
+      ]
+    },
+    {
+      "category": "Ratings",
+      "apis": [
+        {
+          "name": "Create Rating",
+          "method": "POST",
+          "url": "/api/ratings",
+          "headers": {
+            "Authorization": "Bearer {{token}}",
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "toUserId": "{{userId}}",
+            "orderId": "{{orderId}}",
+            "rating": 5,
+            "review": "Excellent quality crops and timely delivery!",
+            "roleContext": "farmer"
+          }
+        },
+        {
+          "name": "Get User Ratings",
+          "method": "GET",
+          "url": "/api/ratings/user/{{userId}}",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          }
+        }
+      ]
+    },
+    {
+      "category": "Notifications",
+      "apis": [
+        {
+          "name": "Get User Notifications",
+          "method": "GET",
+          "url": "/api/notifications",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          }
+        },
+        {
+          "name": "Mark Notification as Read",
+          "method": "PUT",
+          "url": "/api/notifications/{{notificationId}}/read",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          }
+        },
+        {
+          "name": "Mark All as Read",
+          "method": "PUT",
+          "url": "/api/notifications/read-all",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          }
+        }
+      ]
+    },
+    {
+      "category": "Market Prices",
+      "apis": [
+        {
+          "name": "Get Mandi Prices",
+          "method": "GET",
+          "url": "/api/market/prices?cropType=wheat",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          }
+        },
+        {
+          "name": "Get Price Trends",
+          "method": "GET",
+          "url": "/api/market/trends?cropType=wheat&days=30",
+          "headers": {
+            "Authorization": "Bearer {{token}}"
+          }
+        }
+      ]
+    },
+    {
+      "category": "Health Check",
+      "apis": [
+        {
+          "name": "Health Check",
+          "method": "GET",
+          "url": "/health",
+          "expectedResponse": {
+            "status": "ok",
+            "timestamp": "2026-02-26T10:30:00.000Z"
+          }
+        }
+      ]
+    }
+  ],
+  "testScenarios": [
+    {
+      "name": "Complete User Journey - Farmer",
+      "steps": [
+        "1. Register as Farmer → Save token",
+        "2. Get Farmer Profile",
+        "3. List Wheat Crop",
+        "4. List Rice Crop",
+        "5. Get Dashboard Stats",
+        "6. View All Crops",
+        "7. Update Profile"
+      ]
+    },
+    {
+      "name": "Complete User Journey - Buyer",
+      "steps": [
+        "1. Register as Buyer → Save token",
+        "2. Get Buyer Profile",
+        "3. Browse Available Crops",
+        "4. Create Order for Wheat",
+        "5. Make Payment",
+        "6. Rate Farmer"
+      ]
+    },
+    {
+      "name": "Complete User Journey - Logistics",
+      "steps": [
+        "1. Register as Logistics → Save token",
+        "2. Add Truck",
+        "3. View Available Orders",
+        "4. Create Cluster",
+        "5. Assign Farmers to Cluster",
+        "6. Update Truck Location"
+      ]
+    }
+  ],
+  "notes": {
+    "authentication": "Most endpoints require Bearer token in Authorization header",
+    "tokens": "Get token from /api/auth/register or /api/auth/login response",
+    "ids": "Replace {{cropId}}, {{orderId}}, etc. with actual MongoDB ObjectIds from responses",
+    "testing": "Use Postman, Thunder Client, or curl to test these endpoints",
+    "baseUrl": "Change baseUrl if running on different port or domain"
+  }
+}

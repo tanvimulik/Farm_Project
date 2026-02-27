@@ -1,0 +1,129 @@
+═══════════════════════════════════════════════════════════════
+    FARMCONNECT - CROP SEARCH API QUICK REFERENCE
+═══════════════════════════════════════════════════════════════
+
+🔗 BASE URL: http://localhost:5000/api
+
+═══════════════════════════════════════════════════════════════
+📋 STEP 1: REGISTER BUYER
+═══════════════════════════════════════════════════════════════
+
+URL: http://localhost:5000/api/auth/register
+METHOD: POST
+HEADERS: Content-Type: application/json
+
+BODY:
+{
+  "phone": "9876543211",
+  "password": "buyer123",
+  "role": "buyer",
+  "name": "Suresh Traders",
+  "business_name": "Suresh Traders",
+  "buyer_type": "kirana",
+  "delivery_address": "Shop No 5, Market Yard, Pune, Maharashtra 411001"
+}
+
+RESPONSE: Save the "token" value!
+
+═══════════════════════════════════════════════════════════════
+🔍 STEP 2: SEARCH ALL CROPS
+═══════════════════════════════════════════════════════════════
+
+URL: http://localhost:5000/api/crops
+METHOD: GET
+HEADERS: 
+  Authorization: Bearer YOUR_TOKEN_HERE
+
+RESPONSE:
+{
+  "crops": [...],
+  "count": 5
+}
+
+═══════════════════════════════════════════════════════════════
+🔍 STEP 3: SEARCH SPECIFIC CROP (ONION)
+═══════════════════════════════════════════════════════════════
+
+URL: http://localhost:5000/api/crops?cropType=onion
+METHOD: GET
+HEADERS: 
+  Authorization: Bearer YOUR_TOKEN_HERE
+
+═══════════════════════════════════════════════════════════════
+📊 STEP 4: GET CROP DETAILS
+═══════════════════════════════════════════════════════════════
+
+URL: http://localhost:5000/api/crops/CROP_ID_HERE
+METHOD: GET
+HEADERS: 
+  Authorization: Bearer YOUR_TOKEN_HERE
+
+RESPONSE: Includes price breakdown!
+
+═══════════════════════════════════════════════════════════════
+🌾 BONUS: LIST A CROP (AS FARMER)
+═══════════════════════════════════════════════════════════════
+
+First register as farmer:
+{
+  "phone": "9876543210",
+  "password": "farmer123",
+  "role": "farmer",
+  "name": "Ramesh Patil",
+  "village": "Baramati",
+  "farm_type": "medium",
+  "aadhaar_number": "123456789012"
+}
+
+Then list crop:
+URL: http://localhost:5000/api/crops
+METHOD: POST
+HEADERS: 
+  Content-Type: application/json
+  Authorization: Bearer FARMER_TOKEN_HERE
+
+BODY:
+{
+  "cropType": "onion",
+  "quantity": 5000,
+  "expectedSaleDate": "2026-03-15"
+}
+
+═══════════════════════════════════════════════════════════════
+🎯 CROP TYPES YOU CAN SEARCH
+═══════════════════════════════════════════════════════════════
+
+- onion
+- tomato
+- potato
+- wheat
+- rice
+- corn
+- soybean
+
+═══════════════════════════════════════════════════════════════
+⚡ QUICK POSTMAN SETUP
+═══════════════════════════════════════════════════════════════
+
+1. Import: POSTMAN_API_TESTS.json
+2. Run "Register Buyer" → Copy token
+3. Run "Search All Crops" → Paste token in Authorization header
+4. Done!
+
+═══════════════════════════════════════════════════════════════
+🐛 TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════
+
+❌ Connection refused?
+   → Start backend: node server/index.js
+
+❌ 401 Unauthorized?
+   → Add: Authorization: Bearer YOUR_TOKEN
+
+❌ Empty crops array?
+   → List crops first as farmer
+
+❌ "Farmer profile not found"?
+   → Register as farmer first
+
+═══════════════════════════════════════════════════════════════

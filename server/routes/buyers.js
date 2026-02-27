@@ -1,23 +1,19 @@
 const express = require('express');
 const router = express.Router();
-const pool = require('../config/database');
+const { Buyer, Order, Crop, Farmer, User } = require('../models');
 const { authMiddleware, roleMiddleware } = require('../middleware/auth');
 
 // Get buyer profile
 router.get('/profile', authMiddleware, roleMiddleware('buyer'), async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT b.*, u.phone FROM buyers b
-       JOIN users u ON b.user_id = u.id
-       WHERE b.user_id = $1`,
-      [req.user.userId]
-    );
+    const buyer = await Buyer.findOne({ userId: req.user.userId })
+      .populate('userId', 'phone email');
 
-    if (result.rows.length === 0) {
+    if (!buyer) {
       return res.status(404).json({ error: 'Buyer profile not found' });
     }
 
-    res.json({ buyer: result.rows[0] });
+    res.json({ buyer });
   } catch (error) {
     console.error('Get buyer profile error:', error);
     res.status(500).json({ error: 'Failed to fetch profile' });
@@ -27,33 +23,37 @@ router.get('/profile', authMiddleware, roleMiddleware('buyer'), async (req, res)
 // Search crops
 router.get('/search-crops', authMiddleware, roleMiddleware('buyer'), async (req, res) => {
   try {
-    const { crop_type, min_quantity, max_price, location } = req.query;
+    const { crop_type, cropType, min_quantity, minQuantity, max_price, maxPrice, location } = req.query;
 
-    let query = `
-      SELECT c.*, f.name as farmer_name, f.village, f.latitude, f.longitude, f.rating_score
-      FROM crops c
-      JOIN farmers f ON c.farmer_id = f.id
-      WHERE c.status = 'available'
-    `;
-    const params = [];
-    let paramCount = 0;
+    const query = { status: 'available' };
 
-    if (crop_type) {
-      paramCount++;
-      query += ` AND c.crop_type = $${paramCount}`;
-      params.push(crop_type);
+    if (crop_type || cropType) {
+      query.cropType = new RegExp(crop_type || cropType, 'i');
     }
 
-    if (min_quantity) {
-      paramCount++;
-      query += ` AND c.quantity >= $${paramCount}`;
-      params.push(min_quantity);
+    if (min_quantity || minQuantity) {
+      query.quantity = { $gte: parseInt(min_quantity || minQuantity) };
     }
 
-    query += ' ORDER BY c.created_at DESC LIMIT 50';
+    const crops = await Crop.find(query)
+      .populate({
+        path: 'farmerId',
+        select: 'name village latitude longitude ratingScore'
+      })
+      .sort({ createdAt: -1 })
+      .limit(50);
 
-    const result = await pool.query(query, params);
-    res.json({ crops: result.rows });
+    // Transform to match old API format
+    const transformedCrops = crops.map(crop => ({
+      ...crop.toObject(),
+      farmer_name: crop.farmerId?.name,
+      village: crop.farmerId?.village,
+      latitude: crop.farmerId?.latitude,
+      longitude: crop.farmerId?.longitude,
+      farmer_rating: crop.farmerId?.ratingScore
+    }));
+
+    res.json({ crops: transformedCrops });
 
   } catch (error) {
     console.error('Search crops error:', error);
@@ -64,33 +64,32 @@ router.get('/search-crops', authMiddleware, roleMiddleware('buyer'), async (req,
 // Get buyer's orders
 router.get('/orders', authMiddleware, roleMiddleware('buyer'), async (req, res) => {
   try {
-    const buyerResult = await pool.query(
-      'SELECT id FROM buyers WHERE user_id = $1',
-      [req.user.userId]
-    );
+    const buyer = await Buyer.findOne({ userId: req.user.userId });
 
-    if (buyerResult.rows.length === 0) {
+    if (!buyer) {
       return res.status(404).json({ error: 'Buyer not found' });
     }
 
-    const buyerId = buyerResult.rows[0].id;
+    const orders = await Order.find({ buyerId: buyer._id })
+      .populate({
+        path: 'cropId',
+        populate: {
+          path: 'farmerId',
+          select: 'name village'
+        }
+      })
+      .sort({ createdAt: -1 });
 
-    const result = await pool.query(
-      `SELECT o.*, c.crop_type, c.quantity as crop_quantity,
-              f.name as farmer_name, f.village,
-              cl.estimated_pickup_time, t.truck_number, t.current_latitude, t.current_longitude
-       FROM orders o
-       JOIN crops c ON o.crop_id = c.id
-       JOIN farmers f ON c.farmer_id = f.id
-       LEFT JOIN cluster_assignments ca ON o.id = ca.order_id
-       LEFT JOIN clusters cl ON ca.cluster_id = cl.id
-       LEFT JOIN trucks t ON cl.truck_id = t.id
-       WHERE o.buyer_id = $1
-       ORDER BY o.created_at DESC`,
-      [buyerId]
-    );
+    // Transform to match old API format
+    const transformedOrders = orders.map(order => ({
+      ...order.toObject(),
+      crop_type: order.cropId?.cropType,
+      crop_quantity: order.cropId?.quantity,
+      farmer_name: order.cropId?.farmerId?.name,
+      village: order.cropId?.farmerId?.village
+    }));
 
-    res.json({ orders: result.rows });
+    res.json({ orders: transformedOrders });
 
   } catch (error) {
     console.error('Get buyer orders error:', error);
